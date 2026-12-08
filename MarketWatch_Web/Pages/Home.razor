@@ -1,0 +1,205 @@
+﻿@page "/home"
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject HttpClient Http
+@inject LanguageService L
+
+
+<PageTitle>Home</PageTitle>
+
+<div class="market-home">
+    <!-- Hero Banner -->
+    <div class="hero-banner">
+        <div class="hero-left">
+            <h1 class="hero-title">@L.T("Welcome, Shopper!", "Maligayang Pagdating, Mamimili!")</h1>
+            <p class="hero-subtitle">
+                @L.T("Find the best prices", "Hanapin ang pinakamurang presyo")<br />
+                @L.T("at Tanauan Public Market.", "sa Pamilihang Bayan ng Tanauan.")
+            </p>
+            <button class="shop-now-btn" @onclick='() => Navigation.NavigateTo("/mycart")'>
+                @L.T("Shop Now", "Mamili Na") <span>&rarr;</span>
+            </button>
+        </div>
+        <div class="hero-right">
+            <div class="slideshow-container">
+                <img src="@slides[currentSlideIndex]" alt="Tanauan Public Market" class="slide-image" />
+            </div>
+        </div>
+    </div>
+
+    <!-- Search & Filter Bar -->
+    <div class="controls-bar">
+        <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" @bind="searchQuery" @bind:event="oninput" placeholder="@L.T("Search product or stall...", "Maghanap ng produkto o pwesto...")" />
+        </div>
+
+        <select class="price-select" @bind="selectedPriceRange">
+            <option value="any">@L.T("Any Price", "Anumang Presyo")</option>
+            <option value="under30">Under ₱30.00</option>
+            <option value="30to40">₱30.00 - ₱40.00</option>
+            <option value="over40">Over ₱40.00</option>
+        </select>
+
+        <button class="filter-btn" @onclick="ToggleSort">
+            <svg class="filter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+            </svg>
+            @L.T("Filter", "I-filter") <span>&#8964;</span>
+        </button>
+    </div>
+
+    <!-- Category Pills -->
+    <div class="category-pills">
+        @foreach (var category in categories)
+        {
+            <button class="pill-btn @(selectedCategory == category ? "active" : "")"
+                    @onclick="() => selectedCategory = category">
+                @CategoryLabel(category)
+            </button>
+        }
+    </div>
+
+    <!-- Lowest Prices Table Card -->
+    <div class="price-board">
+        <div class="board-header">
+            <div>@L.T("Product", "Produkto")</div>
+            <div>@L.T("Category", "Kategorya")</div>
+            <div>@L.T("Lowest Price", "Pinakamababang Presyo")</div>
+            <div>@L.T("Stall", "Pwesto")</div>
+        </div>
+
+        <div class="board-body">
+            @if (isLoading)
+            {
+                <div class="empty-state">
+                    Loading market prices...
+                </div>
+            }
+            else if (!FilteredProducts.Any())
+            {
+                <div class="empty-state">
+                    @L.T("No products available yet.", "Wala pang available na produkto.")
+                </div>
+            }
+            else
+            {
+                @foreach (var item in FilteredProducts)
+                {
+                    <div class="board-row">
+                        <div class="cell">@item.Name</div>
+                        <div class="cell">@item.Category</div>
+                        <div class="cell">₱@item.Price.ToString("0.00") /kg</div>
+                        <div class="cell">@item.Stall</div>
+                    </div>
+                }
+            }
+        </div>
+
+        <p class="board-footnote">@L.T("*Lowest prices in each category", "*Pinakamababang presyo sa bawat kategorya")</p>
+    </div>
+</div>
+
+@code {
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    private List<string> slides = new()
+    {
+        "Source/marketslide1.jpg",
+        "Source/marketslide2.jpg",
+        "Source/marketslide3.jpg",
+        "Source/marketslide4.jpg",
+        "Source/marketslide5.jpg"
+    };
+
+    private int currentSlideIndex = 0;
+    private System.Threading.Timer? slideTimer;
+
+    public void Dispose()
+    {
+        L.OnChange -= Refresh;
+        slideTimer?.Dispose();
+    }
+
+    private string searchQuery = "";
+    private string selectedPriceRange = "any";
+    private string selectedCategory = "All Categories";
+    private bool sortAscending = true;
+    private bool isLoading = true;
+
+    private List<string> categories = new() { "All Categories", "Rice", "Vegetables", "Fish", "Meat" };
+
+    private string CategoryLabel(string c) => c switch
+    {
+        "All Categories" => L.T("All Categories", "Lahat ng Kategorya"),
+        "Rice" => L.T("Rice", "Bigas"),
+        "Vegetables" => L.T("Vegetables", "Gulay"),
+        "Fish" => L.T("Fish", "Isda"),
+        "Meat" => L.T("Meat", "Karne"),
+        _ => c
+    };
+    // Populated automatically from SQLite via MarketWatch_API
+    private List<MarketProduct> products = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnChange += Refresh;
+
+        slideTimer = new System.Threading.Timer(_ =>
+        {
+            currentSlideIndex = (currentSlideIndex + 1) % slides.Count;
+            InvokeAsync(StateHasChanged);
+        }, null, 3000, 3000);
+
+        try
+        {
+            var result = await Http.GetFromJsonAsync<List<MarketProduct>>("api/market/approved-prices");
+            if (result != null)
+            {
+                products = result;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading prices: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private IEnumerable<MarketProduct> FilteredProducts
+    {
+        get
+        {
+            var query = products.AsEnumerable();
+
+            if (selectedCategory != "All Categories")
+                query = query.Where(p => p.Category.Equals(selectedCategory, StringComparison.OrdinalIgnoreCase));
+
+            if (!string.IsNullOrWhiteSpace(searchQuery))
+                query = query.Where(p => p.Name.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                                         p.Stall.Contains(searchQuery, StringComparison.OrdinalIgnoreCase));
+
+            query = selectedPriceRange switch
+            {
+                "under30" => query.Where(p => p.Price < 30),
+                "30to40" => query.Where(p => p.Price >= 30 && p.Price <= 40),
+                "over40" => query.Where(p => p.Price > 40),
+                _ => query
+            };
+
+            return sortAscending ? query.OrderBy(p => p.Price) : query.OrderByDescending(p => p.Price);
+        }
+    }
+
+    private void ToggleSort() => sortAscending = !sortAscending;
+
+    private void NavigateToShop() => Navigation.NavigateTo("/marketplace");
+
+    private record MarketProduct(string Name, string Category, decimal Price, string Stall);
+}

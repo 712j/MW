@@ -1,0 +1,74 @@
+﻿@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+
+<CascadingValue Value="this">
+    <div class="mgmt-app-container">
+        <!-- Left Navy Sidebar -->
+        <aside class="mgmt-sidebar">
+            <div class="mgmt-brand-logo">
+                <img src="/Source/logo.png" alt="MarketWatch Logo" />
+            </div>
+
+            <nav class="mgmt-nav-menu">
+                <button type="button"
+                        class="mgmt-nav-btn @(ActiveTab == "PriceList" ? "active" : "")"
+                        @onclick='() => SetTab("PriceList")'>
+                    <i class="bi bi-file-earmark-text"></i>
+                    <span>Price List</span>
+                </button>
+
+                <button type="button"
+                        class="mgmt-nav-btn @(ActiveTab == "PriceApproval" ? "active" : "")"
+                        @onclick='() => SetTab("PriceApproval")'>
+                    <i class="bi bi-clock"></i>
+                    <span>Price Approval</span>
+                </button>
+
+                <button type="button"
+                        class="mgmt-nav-btn @(ActiveTab == "Reports" ? "active" : "")"
+                        @onclick='() => SetTab("Reports")'>
+                    <i class="bi bi-flag"></i>
+                    <span>@(IsAdmin ? "Reports History" : "Reports")</span>
+                </button>
+            </nav>
+
+            <!-- Account Footer -->
+            <div class="mgmt-account-info">
+                <div class="small text-white-50 mb-1">@(IsAdmin ? "Admin Account" : "Staff Account")</div>
+                <div class="d-flex align-items-center gap-2 fw-semibold mb-2">
+                    <i class="bi bi-person fs-5"></i>
+                    <span>@(IsAdmin ? "Jose Manalo" : "Juan Dela Cruz")</span>
+                </div>
+                <a href="role" class="text-white-50 small text-decoration-underline ms-4">Switch User</a>
+            </div>
+        </aside>
+
+        <!-- Right Main Workspace -->
+        <div class="mgmt-main-wrapper">
+            <header class="mgmt-top-header">
+                <div class="mgmt-last-updated-badge">
+                    <div class="text-muted" style="font-size: 0.75rem;">Latest Updated</div>
+                    <div class="fw-semibold">@DateTime.Now.ToString("MMMM dd, yyyy")</div>
+                </div>
+            </header>
+
+            <main class="mgmt-content-body">
+                @Body
+            </main>
+        </div>
+    </div>
+</CascadingValue>
+
+@code {
+    public string ActiveTab { get; private set; } = "PriceList";
+    public bool IsAdmin => Navigation.Uri.Contains("/admin", StringComparison.OrdinalIgnoreCase);
+
+    public event Action? OnStateChanged;
+
+    public void SetTab(string tab)
+    {
+        ActiveTab = tab;
+        OnStateChanged?.Invoke();
+        StateHasChanged();
+    }
+}

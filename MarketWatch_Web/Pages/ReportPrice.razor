@@ -1,0 +1,153 @@
+﻿@page "/reportprice"
+@inject HttpClient Http
+@implements IDisposable
+@inject LanguageService L
+
+<div class="container py-4" style="min-height:100vh;">
+    <div class="mx-auto" style="max-width:760px;">
+        <div class="p-4 rounded-3 mb-3" style="border:2px solid #003566;">
+            <div class="row g-3">
+                <!-- Product -->
+                <div class="col-md-6">
+                    <label class="form-label fw-bold" style="color:#003566;">@L.T("Product", "Produkto")</label>
+                    <select class="form-select border-secondary bg-transparent" @bind="selectedProduct">
+                        <option value=""></option>
+                        @foreach (var p in products)
+                        {
+                            <option value="@p">@p</option>
+                        }
+                    </select>
+                </div>
+
+                <!-- Stall -->
+                <div class="col-md-6">
+                    <label class="form-label fw-bold" style="color:#003566;">@L.T("Stall", "Pwesto")</label>
+                    <select class="form-select border-secondary bg-transparent" @bind="selectedStall">
+                        <option value=""></option>
+                        @foreach (var s in stalls)
+                        {
+                            <option value="@s">@s</option>
+                        }
+                    </select>
+                </div>
+
+                <!-- Displayed Price -->
+                <div class="col-md-6">
+                    <label class="form-label fw-bold" style="color:#003566;">@L.T("Displayed Price", "Nakasaad na Presyo")</label>
+                    <input type="number" step="0.01" class="form-control border-secondary bg-transparent" @bind="displayedPrice" />
+                </div>
+
+                <!-- Observed Stall Price -->
+                <div class="col-md-6">
+                    <label class="form-label fw-bold" style="color:#003566;">@L.T("Observed Stall Price", "Naobserbahang Presyo sa Pwesto")</label>
+                    <input type="number" step="0.01" class="form-control border-secondary bg-transparent" @bind="observedPrice" />
+                </div>
+
+                <!-- Date & Time Observed -->
+                <div class="col-md-6">
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label fw-bold" style="color:#003566;">@L.T("Date Observed", "Petsa ng Obserbasyon")</label>
+                            <input type="date" class="form-control border-0 border-bottom border-secondary rounded-0 bg-transparent px-0" @bind="dateObserved" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-bold" style="color:#003566;">@L.T("Time Observed", "Oras ng Obserbasyon")</label>
+                            <input type="time" class="form-control border-0 border-bottom border-secondary rounded-0 bg-transparent px-0" @bind="timeObserved" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Report Type -->
+                <div class="col-md-6">
+                    <label class="form-label fw-bold" style="color:#003566;">@L.T("Report Type", "Uri ng Ulat")</label>
+                    <select class="form-select border-secondary bg-transparent" @bind="reportType">
+                        <option value=""></option>
+                        <option value="Price Anomaly">@L.T("Price Anomaly", "Hindi Karaniwang Presyo")</option>
+                        <option value="Unposted Price">@L.T("Unposted Price", "Walang Nakapaskil na Presyo")</option>
+                        <option value="Others">@L.T("Others", "Iba pa")</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Photo Evidence Box -->
+        <div class="p-3 rounded-3 d-flex justify-content-between align-items-start" style="border:2px dashed #003566; min-height:110px;">
+            <span class="fst-italic small" style="color:#003566;">
+                📎 @(uploadedFileName ?? @L.T("Attach photo for evidence", "Mag-attach ng larawan bilang ebidensya"))
+            </span>
+            <label class="fw-bold text-decoration-underline small" style="color:#003566; cursor:pointer;">
+                @L.T("Choose File", "Pumili ng File")
+                <InputFile OnChange="HandleFileUpload" accept="image/*" hidden />
+            </label>
+        </div>
+
+        <!-- Submit Button -->
+        <div class="text-end mt-3">
+            <button class="btn text-white fw-bold px-4" style="background:#003566;" @onclick="SubmitReport">@L.T("Submit Report", "Isumite ang Ulat")</button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(statusMessage))
+        {
+            <div class="alert alert-success mt-3 py-2">@statusMessage</div>
+        }
+    </div>
+</div>
+
+@code {
+    private void Refresh() => InvokeAsync(StateHasChanged);
+    public void Dispose() => L.OnChange -= Refresh;
+
+    string selectedProduct = "", selectedStall = "", reportType = "";
+    decimal? displayedPrice, observedPrice;
+    DateOnly? dateObserved;
+    TimeOnly? timeObserved;
+    string? uploadedFileName, statusMessage;
+
+    List<string> products = new();
+    List<string> stalls = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnChange += Refresh;
+
+        var prodList = await Http.GetFromJsonAsync<List<ProductDropdownItem>>("api/market/products");
+        if (prodList != null) products = prodList.Select(p => p.Name).ToList();
+
+        var stallList = await Http.GetFromJsonAsync<List<StallDropdownItem>>("api/market/stalls");
+        if (stallList != null) stalls = stallList.Select(s => $"{s.Name} {s.Num}").ToList();
+    }
+
+    void HandleFileUpload(InputFileChangeEventArgs e)
+    {
+        uploadedFileName = e.File.Name;
+    }
+
+    async Task SubmitReport()
+    {
+        if (string.IsNullOrWhiteSpace(selectedProduct) || string.IsNullOrWhiteSpace(selectedStall) || string.IsNullOrWhiteSpace(reportType) || observedPrice == null)
+            return;
+
+        await Http.PostAsJsonAsync("api/market/reports", new
+        {
+            ProductName = selectedProduct,
+            StallName = selectedStall,
+            DisplayedPrice = displayedPrice ?? 0,
+            ObservedPrice = observedPrice.Value,
+            DateObserved = dateObserved?.ToString("yyyy-MM-dd"),
+            TimeObserved = timeObserved?.ToString("HH:mm"),
+            ReportType = reportType,
+            Evidence = uploadedFileName ?? "No attachment"
+        });
+
+        statusMessage = "Price report submitted to Market Staff.";
+        selectedProduct = "";
+        selectedStall = "";
+        reportType = "";
+        displayedPrice = null;
+        observedPrice = null;
+        uploadedFileName = null;
+    }
+
+    class ProductDropdownItem { public string Name { get; set; } = ""; }
+    class StallDropdownItem { public string Name { get; set; } = ""; public string Num { get; set; } = ""; }
+}

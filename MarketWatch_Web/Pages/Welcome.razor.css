@@ -1,0 +1,140 @@
+.welcome-backdrop {
+    min-height: 100vh;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    overflow:hidden;
+    font-family: Arial;
+}
+
+.welcome-card {
+    display: flex;
+    width: 100%;
+    min-height: 100vh;
+    background-color: #1a1a1a;
+    border-radius: 0;
+    overflow: hidden;
+}
+
+/* Left Panel */
+.left-panel {
+    position: relative;
+    flex: 1.15;
+    background-image: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.65)), url('Source/marketslide1.jpg');
+    background-size: cover;
+    background-position: center;
+    min-height: 100%;
+}
+
+    .overlay {
+        position: absolute;
+        inset: 0;
+        background-image: url('Source/logo.png');
+        background-size: 70%;
+        background-repeat: no-repeat;
+        background-position: center;
+    }
+
+.brand-content {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    color: #ffffff;
+}
+
+
+.brand-title {
+    font-size: 3rem;
+    font-weight: 800;
+    line-height: 1.1;
+    margin: 0 0 0.75rem 0;
+    text-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+}
+
+.brand-subtitle {
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.45em;
+    text-transform: uppercase;
+    margin: 0;
+    opacity: 0.95;
+}
+
+/* Right Panel */
+.right-panel {
+    flex: 0.95;
+    background-color: #062F61;
+    border-top-left-radius: 28px;
+    border-bottom-left-radius: 28px;
+    margin-left: -20px; /* Overlaps slightly over the left image edge */
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 3rem 2rem;
+    color: #ffffff;
+}
+
+.welcome-heading {
+    font-size: 2.3rem;
+    font-weight: 800;
+    margin: 0 0 0.75rem 0;
+}
+
+.welcome-subtext {
+    font-size: 1.05rem;
+    font-weight: 500;
+    line-height: 1.5;
+    margin: 0 0 2.5rem 0;
+    opacity: 0.95;
+}
+
+.shop-btn {
+    background-color: #161d26;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    padding: 0.9rem 2.2rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+    transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+    .shop-btn:hover {
+        background-color: #232d3b;
+        transform: translateY(-2px);
+    }
+
+/* Responsive stack for mobile screens */
+@media (max-width: 768px) {
+    .welcome-card {
+        flex-direction: column;
+        height: auto;
+        min-height: 100vh;
+    }
+
+    .left-panel,
+    .right-panel {
+        width: 100%;
+        flex: none;
+    }
+
+    .left-panel {
+        padding: 3rem 1.5rem;
+    }
+
+    .right-panel {
+        margin-left: 0;
+        margin-top: -20px;
+        border-top-left-radius: 28px;
+        border-top-right-radius: 28px;
+        border-bottom-left-radius: 0;
+        flex: 1;
+        padding: 3rem 1.5rem;
+    }
+}

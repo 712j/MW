@@ -1,0 +1,89 @@
+﻿@inject HttpClient Http
+@inject LanguageService L
+@implements IDisposable
+
+<div class="sidebar-container">
+    <!-- Top Brand Header -->
+    <div class="sidebar-header">
+        <img src="/Source/logo.png" alt="MarketWatch Logo" />
+    </div>
+
+    <!-- Navigation Links -->
+    <div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
+        <nav class="nav flex-column">
+            <div class="nav-item">
+                <NavLink class="nav-link" href="home" Match="NavLinkMatch.All">
+                    @L.T("Home", "Tahanan")
+                </NavLink>
+            </div>
+            <div class="nav-item">
+                <NavLink class="nav-link" href="mycart">
+                    @L.T("My Cart", "Aking Cart")
+                </NavLink>
+            </div>
+            <div class="nav-item">
+                <NavLink class="nav-link" href="reportprice">
+                    @L.T("Report a Price", "Mag-ulat ng Presyo")
+                </NavLink>
+            </div>
+            <!-- Weekly Best -->
+            <div class="weekly-best">
+                <div class="weekly-best-title">@L.T("Weekly Best!", "Pinakamura Ngayong Linggo!")</div>
+
+                @if (weeklyBest.Count > 0)
+                {
+                    <ul class="weekly-best-list">
+                        @foreach (var item in weeklyBest)
+                        {
+                            <li>
+                                <span class="wb-name">@item.Name</span>
+                                <span class="wb-price">₱@item.Price.ToString("0.00")</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </nav>
+    </div>
+
+    <!-- Bottom Account Footer -->
+    <div class="sidebar-footer">
+        <hr class="footer-divider" />
+        <div class="account-role">@L.T("Shopper Account", "Account ng Mamimili")</div>
+        <div class="account-name">Guest User</div>
+    </div>
+</div>
+
+@code {
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+    public void Dispose() => L.OnChange -= Refresh;
+
+    private bool collapseNavMenu = true;
+
+    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+
+    private void ToggleNavMenu()
+    {
+        collapseNavMenu = !collapseNavMenu;
+    }
+
+    private record WeeklyBestItem(string Name, decimal Price);
+
+    private List<WeeklyBestItem> weeklyBest = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnChange += Refresh;
+
+        try
+        {
+            weeklyBest = await Http.GetFromJsonAsync<List<WeeklyBestItem>>("api/market/weekly-best")
+                         ?? new();
+        }
+        catch
+        {
+            weeklyBest = new(); // API offline: show the empty card instead of crashing the sidebar
+        }
+    }
+}

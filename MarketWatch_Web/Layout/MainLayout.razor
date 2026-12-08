@@ -1,0 +1,19 @@
+﻿@inherits LayoutComponentBase
+@inject LanguageService L
+
+<div class="page">
+    <div class="sidebar">
+        <NavMenu />
+    </div>
+
+    <main>
+        <div class="top-row px-4">
+            <button class="button" @onclick="L.Toggle">@(L.IsFilipino ? "EN" : "FIL")</button>
+            <NavLink href="role">@L.T("Switch user", "Magpalit ng User")</NavLink>
+        </div>
+
+        <article class="content px-4">
+            @Body
+        </article>
+    </main>
+</div>

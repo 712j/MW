@@ -1,0 +1,213 @@
+﻿@page "/mycart"
+@inject HttpClient Http
+@implements IDisposable
+@inject LanguageService L
+
+<div class="container py-4" style="background:#e4e7eb; min-height:100vh;">
+    <!-- Tabs -->
+    <ul class="nav nav-underline mb-3">
+        @foreach (var t in new[] { "Prices", "Stalls", "Cart" })
+        {
+            <li class="nav-item">
+                <button class="nav-link fw-bold @(tab == t ? "active text-dark" : "text-secondary")" @onclick="() => tab = t">@TabLabel(t)</button>
+            </li>
+        }
+    </ul>
+
+    @if (tab == "Prices")
+    {
+        <div class="d-flex gap-2 mb-3">
+            <input class="form-control" @bind="search" @bind:event="oninput" placeholder="@L.T("Search...", "Maghanap...")" />
+            <select class="form-select w-auto text-white" style="background:#002855;" @bind="priceRange">
+                <option value="all">@L.T("Any Price", "Anumang Presyo")</option>
+                <option value="under30">Under ₱30</option>
+                <option value="30to100">₱30 - ₱100</option>
+                <option value="over100">Over ₱100</option>
+            </select>
+        </div>
+
+        <div class="d-flex justify-content-center gap-2 mb-3 flex-wrap">
+            @foreach (var c in cats)
+            {
+                <button class="btn fw-bold @(cat == c ? "text-white" : "bg-light")" style="@(cat == c ? "background:#002855;" : "")" @onclick="() => cat = c">@CategoryLabel(c)</button>
+            }
+        </div>
+
+        <div class="p-3 rounded-3" style="background:#003566;">
+            <table class="table table-bordered text-center align-middle mb-1 bg-light">
+                <thead><tr><th>@L.T("Add", "Idagdag")</th><th>@L.T("Product", "Produkto")</th><th>@L.T("Category", "Kategorya")</th><th>@L.T("Lowest Price", "Pinakamababang Presyo")</th><th>@L.T("Stall", "Pwesto")</th></tr></thead>
+                <tbody>
+                    @if (!Filtered.Any())
+                    {
+                        <tr><td colspan="5" class="text-muted">@L.T("No products available yet.", "Wala pang available na produkto.")</td></tr>
+                    }
+                    @foreach (var p in Filtered)
+                    {
+                        <tr>
+                            <td><input type="checkbox" checked="@InCart(p)" @onchange="() => Toggle(p)" /></td>
+                            <td class="fw-bold">@p.Name</td>
+                            <td>@p.Category</td>
+                            <td>₱@p.Price.ToString("0.00") /kg</td>
+                            <td>@p.Stall</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <small class="text-light fst-italic">@L.T("*Lowest prices in each category", "*Pinakamababang presyo sa bawat kategorya")</small>
+        </div>
+    }
+    else if (tab == "Stalls")
+    {
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="p-3 rounded-3 text-white h-100" style="background:#003566;">
+                    <input class="form-control mb-2" @bind="stallSearch" @bind:event="oninput" placeholder=" @L.T("Search stall...", "Maghanap ng pwesto..." )" />
+                    @if (!stalls.Any())
+                    {
+                        <p class="small text-light">No stalls yet.</p>
+                    }
+                    @foreach (var s in stalls.Where(s => s.Name.Contains(stallSearch, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        <button class="btn btn-sm w-100 text-start text-white border-bottom d-flex justify-content-between" @onclick="() => activeStall = s">
+                            <span>@s.Name</span><span>@s.Num &gt;</span>
+                        </button>
+                    }
+                </div>
+            </div>
+            <div class="col-md-8">
+                <div class="p-3 rounded-3 bg-light h-100">
+                    @if (activeStall is null)
+                    {
+                        <p class="text-muted text-center my-5">@L.T("Select a stall to view products.", "Pumili ng pwesto para makita ang mga produkto.")</p>
+                    }
+                    else
+                    {
+                        <h5 class="p-2 rounded text-white fw-bold" style="background:#003566;">@activeStall.Name @activeStall.Num</h5>
+                        <table class="table table-sm text-center bg-white">
+                            <thead><tr><th>Add</th><th>Product</th><th>Category</th><th>Price</th></tr></thead>
+                            <tbody>
+                                @foreach (var p in products.Where(p => p.Stall == $"{activeStall.Name} {activeStall.Num}"))
+                                {
+                                    <tr>
+                                        <td><input type="checkbox" checked="@InCart(p)" @onchange="() => Toggle(p)" /></td>
+                                        <td>@p.Name</td>
+                                        <td>@p.Category</td>
+                                        <td>₱@p.Price.ToString("0.00")/kg</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row g-3">
+            <div class="col-md-8">
+                <div class="p-3 rounded-3" style="background:#003566;">
+                    <table class="table table-bordered text-center align-middle mb-0 bg-light">
+                        <thead><tr><th>@L.T("Quantity", "Dami")</th><th>@L.T("Product", "Produkto")</th><th>@L.T("Price", "Presyo")</th><th>@L.T("Stall", "Pwesto")</th></tr></thead>
+                        <tbody>
+                            @if (!cart.Any())
+                            {
+                                <tr><td colspan="4" class="text-muted">@L.T("Your cart is empty.", "Walang laman ang iyong cart.")</td></tr>
+                            }
+                            @foreach (var i in cart)
+                            {
+                                <tr>
+                                    <td>
+                                        <button class="btn btn-sm btn-secondary" @onclick="() => Qty(i, -1)">-</button>
+                                        <span class="mx-2 fw-bold">@i.Qty</span>
+                                        <button class="btn btn-sm btn-secondary" @onclick="() => Qty(i, 1)">+</button>
+                                    </td>
+                                    <td class="fw-bold">@i.Prod.Name</td>
+                                    <td>₱@i.Prod.Price.ToString("0.00") /kg</td>
+                                    <td>@i.Prod.Stall</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="col-md-4 d-flex flex-column gap-2">
+                <div class="card p-2 text-center">
+                    <small class="fw-bold">@L.T("My Budget", "Aking Budget")</small>
+                    <input type="number" class="form-control text-center fw-bold" @bind="budget" @bind:event="oninput" />
+                </div>
+                <div class="card p-2 text-center bg-secondary-subtle">
+                    <small class="fw-bold">@L.T("Remaining Budget", "Natitirang Budget")</small>
+                    <h5 class="fw-bold mb-0 @(Remaining < 0 ? "text-danger" : "")">₱@Remaining.ToString("0.00")</h5>
+                </div>
+                <div class="card p-2">
+                    <small class="fw-bold text-center mb-2">Budget Calculator</small>
+                    @foreach (var i in cart)
+                    {
+                        <div class="d-flex justify-content-between small"><span>@i.Prod.Name</span><strong>₱@((i.Prod.Price * i.Qty).ToString("0.00"))</strong></div>
+                    }
+                    <hr class="my-1" />
+                    <div class="d-flex justify-content-between fw-bold"><span>Total:</span><span>₱@Total.ToString("0.00")</span></div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+
+    private string TabLabel(string t) => t switch
+    {
+        "Prices" => L.T("Prices", "Mga Presyo"),
+        "Stalls" => L.T("Stalls", "Mga Pwesto"),
+        "Cart" => L.T("Cart", "Cart"),
+        _ => t
+    };
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+    public void Dispose() => L.OnChange -= Refresh;
+
+    string tab = "Prices", search = "", priceRange = "all", cat = "All Categories", stallSearch = "";
+    decimal budget = 500m;
+    List<string> cats = new() { "All Categories", "Rice", "Vegetables", "Fish", "Meat" };
+    private string CategoryLabel(string c) => c switch
+    {
+        "All Categories" => L.T("All Categories", "Lahat ng Kategorya"),
+        "Rice" => L.T("Rice", "Bigas"),
+        "Vegetables" => L.T("Vegetables", "Gulay"),
+        "Fish" => L.T("Fish", "Isda"),
+        "Meat" => L.T("Meat", "Karne"),
+        _ => c
+    };
+    List<Product> products = new();
+    List<Stall> stalls = new();
+    Stall? activeStall;
+    List<CartItem> cart = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnChange += Refresh;
+
+        var loadedProducts = await Http.GetFromJsonAsync<List<Product>>("api/market/approved-prices");
+        if (loadedProducts != null) products = loadedProducts;
+
+        var loadedStalls = await Http.GetFromJsonAsync<List<Stall>>("api/market/stalls");
+        if (loadedStalls != null) stalls = loadedStalls;
+    }
+
+    decimal Total => cart.Sum(c => c.Prod.Price * c.Qty);
+    decimal Remaining => budget - Total;
+
+    IEnumerable<Product> Filtered => products.Where(p =>
+        (cat == "All Categories" || p.Category == cat) &&
+        (string.IsNullOrWhiteSpace(search) || p.Name.Contains(search, StringComparison.OrdinalIgnoreCase)) &&
+        (priceRange == "all" || (priceRange == "under30" && p.Price < 30) || (priceRange == "30to100" && p.Price >= 30 && p.Price <= 100) || (priceRange == "over100" && p.Price > 100)));
+
+    bool InCart(Product p) => cart.Any(c => c.Prod == p);
+    void Toggle(Product p) { var x = cart.FirstOrDefault(c => c.Prod == p); if (x != null) cart.Remove(x); else cart.Add(new CartItem(p, 1)); }
+    void Qty(CartItem i, int d) { i.Qty += d; if (i.Qty <= 0) cart.Remove(i); }
+
+    record Product(string Name, string Category, decimal Price, string Stall);
+    record Stall(string Name, string Num);
+    class CartItem { public Product Prod; public int Qty; public CartItem(Product p, int q) { Prod = p; Qty = q; } }
+}

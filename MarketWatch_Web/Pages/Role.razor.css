@@ -1,0 +1,70 @@
+.center {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    width: 100%;
+    background-color: #DCDCDC;
+    padding: 20px;
+    box-sizing: border-box;
+}
+
+.login-card {
+    background-color: #f2f2f2;
+    background-position: center;
+    padding: 28px 32px;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    width: 100%;
+    max-width: 340px;
+}
+
+.login-title {
+    color: #062F61;
+    font-size: 1.15rem;
+    font-weight: 700;
+    margin-top: 0;
+    margin-bottom: 18px;
+}
+
+.button-group {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.btn-role {
+    width: 100%;
+    padding: 13px 16px;
+    font-size: 1rem;
+    font-weight: 600;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 0.2s ease, transform 0.1s ease;
+    text-align: center;
+}
+
+    .btn-role:active {
+        transform: scale(0.99);
+    }
+
+.btn-primary-role {
+    background-color: #062F61;
+    color: #FFFFFF;
+    border: 2px solid #062F61;
+}
+
+    .btn-primary-role:hover {
+        background-color: #082747;
+        border-color: #082747;
+    }
+
+.btn-outline-role {
+    background-color: transparent;
+    color: #0B3560;
+    border: 2px solid #0B3560;
+}
+
+    .btn-outline-role:hover {
+        background-color: rgba(11, 53, 96, 0.08);
+    }

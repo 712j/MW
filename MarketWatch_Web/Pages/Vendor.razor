@@ -1,0 +1,245 @@
+﻿@page "/vendor"
+@layout VendorLayout
+@inject HttpClient Http
+
+<!-- MY PRODUCT LIST SECTION -->
+<section id="myProductsSection" class="section-card">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0 text-dark">
+            <i class="bi bi-clock me-2"></i>My Product List
+        </h5>
+
+        <button class="btn btn-light btn-sm fw-semibold border shadow-sm px-3 py-2 rounded-3"
+                type="button"
+                @onclick="ToggleAddProductPanel">
+            <i class="bi bi-plus-circle me-1"></i> Add a Product
+        </button>
+    </div>
+
+    @if (showAddProductPanel)
+    {
+        <div class="add-product-panel">
+            <div class="row g-0 add-product-panel-header text-center">
+                <div class="col-md-4">Product</div>
+                <div class="col-md-4">Category</div>
+                <div class="col-md-2">Price</div>
+                <div class="col-md-2"></div>
+            </div>
+
+            <div class="p-3">
+                <div class="row g-3 align-items-center">
+                    <div class="col-md-4">
+                        <input type="text" @bind="newProductName" class="form-control border-secondary" placeholder="Product name" />
+                    </div>
+
+                    <div class="col-md-4 position-relative">
+                        <button type="button"
+                                class="btn btn-light border-secondary w-100 d-flex justify-content-between align-items-center bg-white"
+                                @onclick="ToggleCategoryDropdown">
+                            <span class="@(string.IsNullOrEmpty(newProductCategory) ? "text-muted" : "text-dark fw-semibold")">
+                                @(string.IsNullOrEmpty(newProductCategory) ? "Select Category" : newProductCategory)
+                            </span>
+                            <i class="bi bi-chevron-down"></i>
+                        </button>
+
+                        @if (showCategoryDropdown)
+                        {
+                            <div class="category-select-menu">
+                                <button type="button" class="category-select-item" @onclick='() => SelectCategory("Rice")'>Rice</button>
+                                <button type="button" class="category-select-item" @onclick='() => SelectCategory("Meat")'>Meat</button>
+                                <button type="button" class="category-select-item" @onclick='() => SelectCategory("Vegetables")'>Vegetables</button>
+                                <button type="button" class="category-select-item" @onclick='() => SelectCategory("Fish")'>Fish</button>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="col-md-2">
+                        <input type="number" step="0.01" @bind="newProductPrice" class="form-control border-secondary" placeholder="₱0.00" />
+                    </div>
+
+                    <div class="col-md-2">
+                        <button type="button" class="btn text-white fw-semibold w-100" style="background-color: #0a2e5c;" @onclick="AddProduct">
+                            Submit
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="row g-0 text-center fw-bold text-dark small pb-2">
+        <div class="col-5">Product</div>
+        <div class="col-3">Category</div>
+        <div class="col-2">Price</div>
+        <div class="col-2">Edit</div>
+    </div>
+
+    @if (!products.Any())
+    {
+        <div class="text-center py-4 bg-white rounded-3 text-muted">
+            <i class="bi bi-box-seam fs-2 d-block mb-2"></i>
+            <div class="fw-semibold">No products added yet</div>
+            <small>Click <strong>+ Add a Product</strong> above to list your first market item.</small>
+        </div>
+    }
+    else
+    {
+        @foreach (var item in products)
+        {
+            <div class="row g-0 product-row-card text-center">
+                <div class="col-5 d-flex align-items-center gap-3 text-start ps-2">
+                    <img src="@item.ImageUrl" alt="@item.Name" class="product-thumb" />
+                    <span class="fw-semibold">@item.Name</span>
+                </div>
+                <div class="col-3">@item.Category</div>
+                <div class="col-2">₱@item.Price.ToString("0.00")</div>
+                <div class="col-2">
+                    <button class="btn btn-link text-white p-1"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-link text-white p-1" @onclick="() => DeleteProduct(item)"><i class="bi bi-trash"></i></button>
+                </div>
+            </div>
+        }
+    }
+</section>
+
+<!-- SUBMISSION HISTORY SECTION -->
+<section id="submissionHistorySection" class="section-card" style="max-width: 780px;">
+    <h5 class="fw-bold mb-3 text-dark">
+        <i class="bi bi-shop me-2"></i>Submission History
+    </h5>
+
+    <div class="row g-0 table-header-navy text-center small">
+        <div class="col-3">Product</div>
+        <div class="col-3">Category</div>
+        <div class="col-3">Price</div>
+        <div class="col-3">Status</div>
+    </div>
+
+    @if (!submissionHistory.Any())
+    {
+        <div class="history-row-card text-center text-muted small py-3">
+            No submission history yet.
+        </div>
+    }
+    else
+    {
+        @foreach (var history in submissionHistory)
+        {
+            <div class="row g-0 history-row-card text-center small">
+                <div class="col-3">@history.ProductName</div>
+                <div class="col-3">@history.Category</div>
+                <div class="col-3">₱@history.Price.ToString("0.00")</div>
+                <div class="col-3 @(history.Status == "Approved" ? "status-approved" : "status-pending")">
+                    @history.Status
+                </div>
+            </div>
+        }
+    }
+</section>
+
+@code {
+    [CascadingParameter]
+    public VendorLayout? Layout { get; set; }
+
+    private bool showAddProductPanel = false;
+    private bool showCategoryDropdown = false;
+
+    private string newProductName = "";
+    private string newProductCategory = "";
+    private decimal newProductPrice = 0;
+
+    private List<ProductItem> products = new();
+    private List<SubmissionItem> submissionHistory = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadVendorData();
+    }
+
+    private async Task LoadVendorData()
+    {
+        var data = await Http.GetFromJsonAsync<List<VendorRecordDto>>("api/market/vendor/1");
+        if (data != null)
+        {
+            products = data.Select(d => new ProductItem
+            {
+                Name = d.ProductName,
+                Category = d.Category,
+                Price = d.Price,
+                ImageUrl = d.ImageUrl
+            }).ToList();
+
+            submissionHistory = data.Select(d => new SubmissionItem
+            {
+                ProductName = d.ProductName,
+                Category = d.Category,
+                Price = d.Price,
+                Status = d.Status
+            }).ToList();
+
+            Layout?.UpdateTotalItems(products.Count);
+        }
+    }
+
+    private void ToggleAddProductPanel()
+    {
+        showAddProductPanel = !showAddProductPanel;
+        showCategoryDropdown = false;
+    }
+
+    private void ToggleCategoryDropdown() => showCategoryDropdown = !showCategoryDropdown;
+
+    private void SelectCategory(string category)
+    {
+        newProductCategory = category;
+        showCategoryDropdown = false;
+    }
+
+    private async Task AddProduct()
+    {
+        if (string.IsNullOrWhiteSpace(newProductName) || string.IsNullOrWhiteSpace(newProductCategory) || newProductPrice <= 0)
+            return;
+
+        await Http.PostAsJsonAsync("api/market/vendor/submit", new
+        {
+            StallId = 1,
+            ProductName = newProductName,
+            Category = newProductCategory,
+            Price = newProductPrice
+        });
+        await LoadVendorData();
+        newProductName = "";
+        newProductCategory = "";
+        newProductPrice = 0;
+        showAddProductPanel = false;
+        showCategoryDropdown = false;
+    }
+    private void DeleteProduct(ProductItem item)
+    {
+        products.Remove(item);
+        Layout?.UpdateTotalItems(products.Count);
+    }
+    public class VendorRecordDto
+    {
+        public int PriceRecordId { get; set; }
+        public string ProductName { get; set; } = "";
+        public string Category { get; set; } = "";
+        public decimal Price { get; set; }
+        public string Status { get; set; } = "";
+        public string ImageUrl { get; set; } = "";
+    }
+    public class ProductItem
+    {
+        public string Name { get; set; } = "";
+        public string Category { get; set; } = "";
+        public decimal Price { get; set; }
+        public string ImageUrl { get; set; } = "";
+    }
+    public class SubmissionItem
+    {
+        public string ProductName { get; set; } = "";
+        public string Category { get; set; } = "";
+        public decimal Price { get; set; }
+        public string Status { get; set; } = "";
+    }
+}

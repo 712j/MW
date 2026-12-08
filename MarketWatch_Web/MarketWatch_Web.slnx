@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="../MarketWatch_API/MarketWatch_API.csproj" Id="9d1208fe-5d14-464a-82de-040f7229b543" />
+  <Project Path="MarketWatch_Web.csproj" />
+</Solution>

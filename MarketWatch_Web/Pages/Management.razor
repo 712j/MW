@@ -1,0 +1,410 @@
+﻿@page "/admin"
+@page "/staff"
+@layout ManagementLayout
+@implements IDisposable
+@inject HttpClient Http
+
+@if (ParentLayout?.ActiveTab == "PriceList")
+{
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h5 class="section-title mb-0">
+            @if (IsAdmin)
+            {
+                <i class="bi bi-file-earmark-text"></i>
+            }
+            <span>Price List</span>
+        </h5>
+        @if (IsAdmin)
+        {
+            <button class="btn btn-light btn-sm fw-semibold" @onclick="() => showModal = true">Add Price Ceiling</button>
+        }
+    </div>
+
+    <div class="navy-board">
+        <div class="row g-0 navy-board-header text-center">
+            <div class="@(IsAdmin ? "col-4" : "col-5") text-start ps-3">Product</div>
+            <div class="col-3">Category</div>
+            <div class="@(IsAdmin ? "col-3" : "col-4")">Price Ceiling</div>
+            @if (IsAdmin) { <div class="col-2">Actions</div> }
+        </div>
+        @if (!priceList.Any())
+        {
+            <div class="navy-empty-state">
+                <i class="bi bi-card-list fs-2 d-block mb-2"></i>
+                <div class="fw-semibold">No price list items yet</div>
+                <small>Approved market items and price ceilings will appear here.</small>
+            </div>
+        }
+        else
+        {
+            @foreach (var item in priceList)
+            {
+                <div class="row g-0 navy-board-row text-center">
+                    <div class="@(IsAdmin ? "col-4" : "col-5") d-flex align-items-center gap-3 text-start ps-2">
+                        <img src="@item.ImageUrl" alt="@item.Name" class="product-thumb" />
+                        <span class="fw-semibold">@item.Name</span>
+                    </div>
+                    <div class="col-3">@item.Category</div>
+                    <div class="@(IsAdmin ? "col-3" : "col-4")">₱@item.PriceCeiling.ToString("0.00")</div>
+                    @if (IsAdmin)
+                    {
+                        @if (IsAdmin)
+                        {
+                            <div class="col-2">
+                                <button class="btn btn-link text-white p-1 text-decoration-none" @onclick="() => OpenEditModal(item)">✎ Edit</button>
+                                <button class="btn btn-link text-white p-1 text-decoration-none" @onclick="() => deletingItem = item">🗑 Delete</button>
+                            </div>
+                        }
+                    }
+                </div>
+            }
+        }
+    </div>
+}
+else if (ParentLayout?.ActiveTab == "PriceApproval")
+{
+    <div class="level-badge">@(IsAdmin ? "Second-level Approval" : "First-level Approval")</div>
+    <h5 class="section-title"><i class="bi bi-clock"></i><span>Price Approval</span></h5>
+    <div class="navy-board">
+        <div class="row g-0 navy-board-header text-center">
+            <div class="col-4 text-start ps-3">Product</div>
+            <div class="col-2">Category</div>
+            <div class="col-2">Vendor Price</div>
+            <div class="col-2">Price Ceiling</div>
+            <div class="col-2">Action</div>
+        </div>
+        @if (!pendingApprovals.Any())
+        {
+            <div class="navy-empty-state">
+                <i class="bi bi-check2-circle fs-2 d-block mb-2"></i>
+                <div class="fw-semibold">No pending price approvals</div>
+                <small>New vendor price submissions awaiting review will appear here.</small>
+            </div>
+        }
+        else
+        {
+            @foreach (var req in pendingApprovals)
+            {
+                <div class="row g-0 navy-board-row text-center">
+                    <div class="col-4 d-flex align-items-center gap-3 text-start ps-2">
+                        <img src="@req.ImageUrl" alt="@req.ProductName" class="product-thumb" />
+                        <span class="fw-semibold">@req.ProductName</span>
+                    </div>
+                    <div class="col-2">@req.Category</div>
+                    <div class="col-2">₱@req.VendorPrice.ToString("0.00")</div>
+                    <div class="col-2">₱@req.PriceCeiling.ToString("0.00")</div>
+                    <div class="col-2">
+                        @if (!IsAdmin)
+                        {
+                            <button class="btn-approve-pill" @onclick="() => ApproveRequest(req)">Approve</button>
+                        }
+                        else
+                        {
+                            <button class="btn-pending-pill" @onclick="() => ApproveRequest(req)">@req.AdminStatus</button>
+                        }
+                    </div>
+                </div>
+            }
+        }
+    </div>
+    <div class="history-board">
+        <h6 class="section-title mb-3"><i class="bi bi-shop"></i><span>Submission History</span></h6>
+        <div class="row g-0 history-header-bar text-center">
+            <div class="col-3">Product</div>
+            <div class="col-3">Category</div>
+            <div class="col-3">Price</div>
+            <div class="col-3">Status</div>
+        </div>
+        @if (!submissionHistory.Any())
+        {
+            <div class="history-white-row text-center text-muted py-3">No submission history yet.</div>
+        }
+        else
+        {
+            @foreach (var hist in submissionHistory)
+            {
+                <div class="row g-0 history-white-row text-center">
+                    <div class="col-3">@hist.ProductName</div>
+                    <div class="col-3">@hist.Category</div>
+                    <div class="col-3">₱@hist.Price.ToString("0.00")</div>
+                    <div class="col-3 @(hist.Status == "Approved" ? "status-approved" : "status-pending")">@hist.Status</div>
+                </div>
+            }
+        }
+    </div>
+}
+else if (ParentLayout?.ActiveTab == "Reports")
+{
+    @if (!IsAdmin)
+    {
+        <h5 class="section-title"><i class="bi bi-flag"></i><span>Reports</span></h5>
+        <div class="navy-board">
+            <div class="row g-0 navy-board-header text-center">
+                <div class="col-3">Product</div>
+                <div class="col-2">Stall</div>
+                <div class="col-2">Evidence</div>
+                <div class="col-3">Report Category</div>
+                <div class="col-2">Action</div>
+            </div>
+            @if (!activeReports.Any())
+            {
+                <div class="navy-empty-state">
+                    <i class="bi bi-flag fs-2 d-block mb-2"></i>
+                    <div class="fw-semibold">No active reports</div>
+                    <small>Consumer price anomaly reports will appear here for review.</small>
+                </div>
+            }
+            else
+            {
+                @foreach (var rep in activeReports)
+                {
+                    <div class="row g-0 navy-board-row text-center">
+                        <div class="col-3 fw-semibold">@rep.ProductName</div>
+                        <div class="col-2">@rep.Stall</div>
+                        <div class="col-2 small text-decoration-underline">@rep.Evidence</div>
+                        <div class="col-3">@rep.Category</div>
+                        <div class="col-2">
+                            <button class="btn-approve-pill" @onclick="() => ResolveReport(rep)">Resolved</button>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    }
+    <div class="history-board">
+        <h6 class="section-title mb-3"><i class="bi bi-flag"></i><span>Reports History</span></h6>
+        <div class="row g-0 history-header-bar text-center">
+            <div class="col-3">Stall</div>
+            <div class="col-3">Evidence</div>
+            <div class="col-3">Category</div>
+            <div class="col-3">Status</div>
+        </div>
+        @if (!reportsHistory.Any())
+        {
+            <div class="history-white-row text-center text-muted py-3">No reports history yet.</div>
+        }
+        else
+        {
+            @foreach (var hist in reportsHistory)
+            {
+                <div class="row g-0 history-white-row text-center">
+                    <div class="col-3">@hist.Stall</div>
+                    <div class="col-3 text-decoration-underline">@hist.Evidence</div>
+                    <div class="col-3">@hist.Category</div>
+                    <div class="col-3 @(hist.Status == "Resolved" ? "status-resolved" : "status-pending")">@hist.Status</div>
+                </div>
+            }
+        }
+    </div>
+}
+
+@if (showModal)
+{
+    <div class="modal d-block" style="background: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content p-3">
+                <h6 class="fw-bold mb-2">Add Price Ceiling</h6>
+                <input class="form-control mb-2" @bind="newProd" placeholder="Product Name" />
+                <input class="form-control mb-2" @bind="newCat" placeholder="Category" />
+                <input type="number" class="form-control mb-3" @bind="newPrice" placeholder="Price Ceiling" />
+                <div class="d-flex justify-content-end gap-2">
+                    <button class="btn btn-secondary btn-sm" @onclick="() => showModal = false">Cancel</button>
+                    <button class="btn btn-primary btn-sm" @onclick="SaveCeiling">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (deletingItem != null)
+{
+    <div class="modal d-block" style="background: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content p-3">
+                <h6 class="fw-bold mb-2">Confirm Delete</h6>
+                <p class="mb-3">Are you sure you want to remove the price ceiling for <strong>@deletingItem.Name</strong>?</p>
+                <div class="d-flex justify-content-end gap-2">
+                    <button class="btn btn-secondary btn-sm" @onclick="() => deletingItem = null">Cancel</button>
+                    <button class="btn btn-danger btn-sm" @onclick="ConfirmDeleteCeiling">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (editingItem != null)
+{
+    <div class="modal d-block" tabindex="-1" style="background: rgba(0,0,0,0.5); z-index: 1050;">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content p-3">
+                <h6 class="fw-bold mb-2">Edit Price Ceiling — @editingItem.Name</h6>
+                <input type="number" step="0.01" class="form-control mb-3" @bind="editPrice" />
+                <div class="d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-secondary btn-sm" @onclick="() => editingItem = null">Cancel</button>
+                    <button type="button" class="btn btn-primary btn-sm" @onclick="SaveEditCeiling">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+
+@code {
+    [CascadingParameter]
+    public ManagementLayout? ParentLayout { get; set; }
+
+    private bool IsAdmin => ParentLayout?.IsAdmin ?? false;
+
+    private List<PriceCeilingItem> priceList = new();
+    private List<ApprovalItem> pendingApprovals = new();
+    private List<SubmissionHistoryItem> submissionHistory = new();
+    private List<ReportItem> activeReports = new();
+    private List<ReportItem> reportsHistory = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (ParentLayout != null)
+        {
+            ParentLayout.OnStateChanged += HandleTabChanged;
+        }
+        await LoadAllManagementData();
+    }
+
+    private async void HandleTabChanged()
+    {
+        await LoadAllManagementData();
+        StateHasChanged();
+    }
+
+    private async Task LoadAllManagementData()
+    {
+        var products = await Http.GetFromJsonAsync<List<PriceCeilingItem>>("api/market/products");
+        if (products != null) priceList = products;
+
+        var approvalResp = await Http.GetFromJsonAsync<ApprovalResponse>($"api/market/approvals?isAdmin={IsAdmin}");
+        if (approvalResp != null)
+        {
+            pendingApprovals = approvalResp.Pending;
+            submissionHistory = approvalResp.History;
+        }
+
+        var reportResp = await Http.GetFromJsonAsync<ReportResponse>("api/market/reports");
+        if (reportResp != null)
+        {
+            activeReports = reportResp.Active;
+            reportsHistory = reportResp.History;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (ParentLayout != null)
+        {
+            ParentLayout.OnStateChanged -= HandleTabChanged;
+        }
+    }
+    private async Task ApproveRequest(ApprovalItem req)
+    {
+        await Http.PutAsync($"api/market/approvals/{req.PriceRecordId}?isAdmin={IsAdmin}", null);
+        await LoadAllManagementData();
+    }
+    private async Task ResolveReport(ReportItem rep)
+    {
+        await Http.PutAsync($"api/market/reports/{rep.ReportId}/resolve", null);
+        await LoadAllManagementData();
+    }
+    public class ApprovalResponse
+    {
+        public List<ApprovalItem> Pending { get; set; } = new();
+        public List<SubmissionHistoryItem> History { get; set; } = new();
+    }
+
+    public class ReportResponse
+    {
+        public List<ReportItem> Active { get; set; } = new();
+        public List<ReportItem> History { get; set; } = new();
+    }
+
+    public class PriceCeilingItem
+    {
+        public int ProductId { get; set; }
+        public string Name { get; set; } = "";
+        public string Category { get; set; } = "";
+        public decimal PriceCeiling { get; set; }
+        public string ImageUrl { get; set; } = "";
+    }
+    public class ApprovalItem
+    {
+        public int PriceRecordId { get; set; }
+        public string ProductName { get; set; } = "";
+        public string Category { get; set; } = "";
+        public decimal VendorPrice { get; set; }
+        public decimal PriceCeiling { get; set; }
+        public string AdminStatus { get; set; } = "Approve";
+        public string ImageUrl { get; set; } = "";
+    }
+    public class SubmissionHistoryItem
+    {
+        public string ProductName { get; set; } = "";
+        public string Category { get; set; } = "";
+        public decimal Price { get; set; }
+        public string Status { get; set; } = "";
+    }
+    public class ReportItem
+    {
+        public int ReportId { get; set; }
+        public string ProductName { get; set; } = "";
+        public string Stall { get; set; } = "";
+        public string Evidence { get; set; } = "";
+        public string Category { get; set; } = "";
+        public string Status { get; set; } = "";
+    }
+
+    private bool showModal = false;
+    private string newProd = "", newCat = "";
+    private decimal newPrice = 0;
+
+    private async Task SaveCeiling()
+    {
+        await Http.PostAsJsonAsync("api/market/admin/add-ceiling", new { ProductName = newProd, Category = newCat, PriceCeiling = newPrice });
+        newProd = newCat = ""; newPrice = 0; showModal = false;
+        await LoadAllManagementData();
+    }
+
+    
+    private PriceCeilingItem? deletingItem;
+
+    private PriceCeilingItem? editingItem;
+    private decimal editPrice;
+
+    private void OpenEditModal(PriceCeilingItem item)
+    {
+        editingItem = item;
+        editPrice = item.PriceCeiling;
+    }
+
+    private async Task SaveEditCeiling()
+    {
+        if (editingItem == null || editPrice <= 0) return;
+
+        var response = await Http.PutAsJsonAsync($"api/market/products/{editingItem.ProductId}/ceiling", editPrice);
+        if (response.IsSuccessStatusCode)
+        {
+            editingItem.PriceCeiling = editPrice;
+            editingItem = null;
+            await LoadAllManagementData();
+        }
+    }
+
+
+    private async Task ConfirmDeleteCeiling()
+    {
+        if (deletingItem == null) return;
+
+        await Http.DeleteAsync($"api/market/products/{deletingItem.ProductId}");
+        priceList.Remove(deletingItem);
+        deletingItem = null;
+    }
+
+
+}

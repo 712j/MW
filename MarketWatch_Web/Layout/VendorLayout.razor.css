@@ -1,0 +1,170 @@
+.vendor-app-container {
+    display: flex;
+    min-height: 100vh;
+    background-color: #e2e5e9;
+    font-family: Arial;
+}
+
+/* Sidebar */
+.sidebar {
+    width: 260px;
+    min-height: 100vh;
+    background-color: #0a2e5c;
+    color: #ffffff;
+    border-top-right-radius: 24px;
+    border-bottom-right-radius: 24px;
+    padding: 25px 20px;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.brand-logo {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+    .brand-logo img {
+        width: 100%;
+        max-width: 180px;
+        height: auto;
+    }
+
+
+.nav-link-custom {
+    color: #ffffff;
+    text-decoration: none;
+    padding: 12px 15px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 500;
+    margin-bottom: 8px;
+    transition: background 0.2s;
+}
+
+    .nav-link-custom:hover,
+    .nav-link-custom.active {
+        background-color: #14407a;
+        color: #ffffff;
+    }
+
+.total-items-box {
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 12px;
+    padding: 15px;
+    margin: 20px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.vendor-info {
+    border-top: 1px solid rgba(255, 255, 255, 0.25);
+    padding-top: 15px;
+    margin-top: auto;
+}
+
+/* Top Bar */
+.top-header {
+    padding: 20px 30px 10px 30px;
+}
+
+.last-updated-badge {
+    border: 1px solid #8c96a3;
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-size: 0.85rem;
+    background-color: #f1f3f5;
+    display: inline-block;
+    margin-bottom: 15px;
+}
+
+.search-bar-container {
+    position: relative;
+    flex-grow: 1;
+}
+
+    .search-bar-container input {
+        border-radius: 10px;
+        padding-left: 40px;
+        height: 44px;
+        border: none;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    }
+
+    .search-bar-container i {
+        position: absolute;
+        left: 14px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #6c757d;
+    }
+
+.price-dropdown-btn {
+    background-color: #0a2e5c;
+    color: white;
+    border-radius: 10px;
+    height: 44px;
+    padding: 0 20px;
+    border: none;
+}
+
+    .price-dropdown-btn:hover {
+        background-color: #14407a;
+        color: white;
+    }
+
+.custom-dropdown-menu {
+    position: absolute;
+    top: 105%;
+    z-index: 1000;
+    background: #ffffff;
+    border-radius: 8px;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.15);
+    min-width: 170px;
+    overflow: hidden;
+}
+
+    .custom-dropdown-menu .dropdown-item {
+        padding: 10px 15px;
+        border: none;
+        background: transparent;
+        width: 100%;
+        text-align: left;
+    }
+
+        .custom-dropdown-menu .dropdown-item:hover {
+            background-color: #0a2e5c;
+            color: #ffffff;
+        }
+
+/* Category Pills */
+.category-pill {
+    background-color: #ffffff;
+    color: #212529;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 22px;
+    font-weight: 600;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    transition: all 0.2s;
+}
+
+    .category-pill.active,
+    .category-pill:hover {
+        background-color: #0a2e5c;
+        color: #ffffff;
+    }
+
+/* Main Content Area */
+.main-wrapper {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.content-body {
+    padding: 15px 30px 40px 30px;
+}

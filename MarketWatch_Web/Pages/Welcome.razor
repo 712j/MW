@@ -1,0 +1,33 @@
+﻿@page "/"
+@layout StartPage
+@inject NavigationManager Nav
+
+<PageTitle>MarketWatch</PageTitle>
+
+<div class="welcome-backdrop">
+    <div class="welcome-card">
+        <!-- Left Side: Market Image & Branding -->
+        <div class="left-panel">
+            <div class="overlay"></div>
+        </div>
+
+        <!-- Right Side: Blue Gradient & CTA -->
+        <div class="right-panel">
+            <h2 class="welcome-heading">Welcome, Shopper!</h2>
+            <p class="welcome-subtext">
+                Find the best prices<br />
+                at Tanauan Public Market.
+            </p>
+            <button class="shop-btn" @onclick="GoToHome">
+                Shop Now &rarr;
+            </button>
+        </div>
+    </div>
+</div>
+
+@code {
+    private void GoToHome()
+    {
+        Nav.NavigateTo("/home");
+    }
+}

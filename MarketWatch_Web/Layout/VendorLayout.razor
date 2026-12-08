@@ -1,0 +1,121 @@
+﻿@inherits LayoutComponentBase
+
+<CascadingValue Value="this">
+    
+    <div class="vendor-app-container">
+        
+        <!-- Left Sidebar -->
+        <aside class="sidebar">
+            <div class="brand-logo">
+                <img src="/Source/logo.png" alt="MarketWatch Logo" />
+            </div>
+
+            <nav>
+                <a class="nav-link-custom active">
+                    <i class="bi bi-clock"></i> My Products
+                </a>
+                <a  class="nav-link-custom">
+                    <i class="bi bi-shop"></i> Submission History
+                </a>
+            </nav>
+
+            <div class="total-items-box">
+                <div class="text-center">
+                    <i class="bi bi-box-seam fs-4"></i>
+                    <div class="small">Products</div>
+                </div>
+                <div class="text-center pe-2">
+                    <div class="fs-4 fw-bold">@TotalItemsCount</div>
+                    <div class="small">Total Items</div>
+                </div>
+            </div>
+
+            <div class="vendor-info">
+                <div class="small text-white-50 mb-1">Vendor Account</div>
+                <div class="d-flex align-items-center gap-2 fw-semibold mb-2">
+                    <i class="bi bi-person fs-5"></i>
+                    <span>Reyes || Stall 09</span>
+                </div>
+                <a href="role" class="text-white-50 small text-decoration-underline ms-4">Switch User</a>
+            </div>
+        </aside>
+
+        <!-- Right Main Workspace -->
+        <div class="main-wrapper">
+            <header class="top-header">
+                <div class="last-updated-badge">
+                    <div class="text-muted" style="font-size: 0.75rem;">Latest Updated</div>
+                    <div class="fw-semibold">@DateTime.Now.ToString("MMMM dd, yyyy")</div>
+                </div>
+
+                <!-- Search, Price Dropdown & Notification -->
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="search-bar-container">
+                        <i class="bi bi-search"></i>
+                        <input type="text" @bind="SearchQuery" @bind:event="oninput" class="form-control" placeholder="Search products..." />
+                    </div>
+
+                    <!-- Any Price Dropdown -->
+                    <div class="position-relative">
+                        <button class="btn price-dropdown-btn" type="button" @onclick="TogglePriceDropdown">
+                            @SelectedPriceFilter <i class="bi bi-chevron-down ms-2"></i>
+                        </button>
+                        @if (showPriceDropdown)
+                        {
+                            <div class="custom-dropdown-menu end-0">
+                                <button type="button" class="dropdown-item" @onclick='() => SelectPrice("Any Price")'>Any Price</button>
+                                <button type="button" class="dropdown-item" @onclick='() => SelectPrice("Under ₱50.00")'>Under ₱50.00</button>
+                                <button type="button" class="dropdown-item" @onclick='() => SelectPrice("₱50.00 - ₱100.00")'>₱50.00 - ₱100.00</button>
+                                <button type="button" class="dropdown-item" @onclick='() => SelectPrice("Above ₱100.00")'>Above ₱100.00</button>
+                            </div>
+                        }
+                    </div>
+
+                    <button class="btn btn-link text-dark fs-4 p-1 position-relative">
+                        <i class="bi bi-bell"></i>
+                    </button>
+                </div>
+
+                <!-- Category Filter Bar -->
+                <div class="d-flex flex-wrap gap-3">
+                    @foreach (var category in filterCategories)
+                    {
+                        <button class="category-pill @(ActiveCategory == category ? "active" : "")"
+                                @onclick="() => ActiveCategory = category">
+                            @category
+                        </button>
+                    }
+                </div>
+            </header>
+
+            <!-- Page Content Injected Here -->
+            <main class="content-body">
+                @Body
+            </main>
+        </div>
+    </div>
+</CascadingValue>
+
+@code {
+    public int TotalItemsCount { get; private set; } = 0;
+    public string SearchQuery { get; set; } = "";
+    public string SelectedPriceFilter { get; set; } = "Any Price";
+    public string ActiveCategory { get; set; } = "All Categories";
+
+    private bool showPriceDropdown = false;
+    private List<string> filterCategories = new() { "All Categories", "Rice", "Vegetables", "Fish", "Meat" };
+
+    public void UpdateTotalItems(int count)
+    {
+        TotalItemsCount = count;
+        StateHasChanged();
+    }
+
+    private void TogglePriceDropdown() => showPriceDropdown = !showPriceDropdown;
+
+    private void SelectPrice(string price)
+    {
+        SelectedPriceFilter = price;
+        showPriceDropdown = false;
+    }
+}

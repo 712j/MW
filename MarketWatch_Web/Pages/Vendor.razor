@@ -29,7 +29,7 @@
             <div class="p-3">
                 <div class="row g-3 align-items-center">
                     <div class="col-md-4">
-                        <input type="text" @bind="newProductName" class="form-control border-secondary" placeholder="Product name" />
+                        <input type="text" @bind="newProductName" @bind:event="oninput" class="form-control border-secondary" placeholder="Product name" />
                     </div>
 
                     <div class="col-md-4 position-relative">
@@ -54,15 +54,27 @@
                     </div>
 
                     <div class="col-md-2">
-                        <input type="number" step="0.01" @bind="newProductPrice" class="form-control border-secondary" placeholder="₱0.00" />
+                        <input type="number" step="0.01" @bind="newProductPrice" @bind:event="oninput" class="form-control border-secondary" placeholder="₱0.00" />
                     </div>
 
                     <div class="col-md-2">
-                        <button type="button" class="btn text-white fw-semibold w-100" style="background-color: #0a2e5c;" @onclick="AddProduct">
+                        <button type="button" class="btn text-white fw-semibold w-100" style="background-color: #0a2e5c;"
+                                @onclick="AddProduct" disabled="@AddExceedsCeiling">
                             Submit
                         </button>
                     </div>
                 </div>
+
+                @if (AddExceedsCeiling)
+                {
+                    <div class="alert alert-danger mt-3 mb-0 py-2 small">
+                        ⚠ @CeilingMessage(newProductName)
+                    </div>
+                }
+                else if (addError != null)
+                {
+                    <div class="alert alert-danger mt-3 mb-0 py-2 small">@addError</div>
+                }
             </div>
         </div>
     }
@@ -94,8 +106,8 @@
                 <div class="col-3">@item.Category</div>
                 <div class="col-2">₱@item.Price.ToString("0.00")</div>
                 <div class="col-2">
-                    <button class="btn btn-link text-white p-1"><i class="bi bi-pencil"></i></button>
-                    <button class="btn btn-link text-white p-1" @onclick="() => DeleteProduct(item)"><i class="bi bi-trash"></i></button>
+                    <button class="btn btn-link text-white p-1 text-decoration-none" @onclick="() => OpenEditModal(item)">✎ Edit</button>
+                    <button class="btn btn-link text-white p-1 text-decoration-none" @onclick="() => deletingItem = item">🗑 Delete</button>
                 </div>
             </div>
         }
@@ -137,6 +149,62 @@
     }
 </section>
 
+<!-- EDIT PRICE MODAL -->
+@if (editingItem != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Edit Price</h5>
+                    <button type="button" class="btn-close" @onclick="CloseEditModal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="fw-semibold mb-2">@editingItem.Name</p>
+                    <label class="form-label">New price (₱)</label>
+                    <input type="number" step="0.01" class="form-control" @bind="editPrice" @bind:event="oninput" />
+                    <small class="text-muted">Changing the price sends it back for approval.</small>
+
+                    @if (EditExceedsCeiling)
+                    {
+                        <div class="text-danger mt-2 small">⚠ @CeilingMessage(editingItem.Name)</div>
+                    }
+                    else if (modalError != null)
+                    {
+                        <div class="text-danger mt-2 small">@modalError</div>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" @onclick="CloseEditModal">Cancel</button>
+                    <button class="btn btn-primary" @onclick="SaveEdit" disabled="@(isBusy || EditExceedsCeiling)">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- DELETE CONFIRM MODAL -->
+@if (deletingItem != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Delete Product</h5>
+                    <button type="button" class="btn-close" @onclick="CancelDelete"></button>
+                </div>
+                <div class="modal-body">
+                    Delete <strong>@deletingItem.Name</strong> from your list?
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" @onclick="CancelDelete">Cancel</button>
+                    <button class="btn btn-danger" @onclick="ConfirmDelete" disabled="@isBusy">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     [CascadingParameter]
     public VendorLayout? Layout { get; set; }
@@ -147,9 +215,18 @@
     private string newProductName = "";
     private string newProductCategory = "";
     private decimal newProductPrice = 0;
+    private string? addError;
 
     private List<ProductItem> products = new();
     private List<SubmissionItem> submissionHistory = new();
+    private List<CeilingDto> ceilings = new();
+
+    // Edit / delete state
+    private ProductItem? editingItem;
+    private ProductItem? deletingItem;
+    private decimal editPrice;
+    private string? modalError;
+    private bool isBusy;
 
     protected override async Task OnInitializedAsync()
     {
@@ -158,11 +235,15 @@
 
     private async Task LoadVendorData()
     {
+        try { ceilings = await Http.GetFromJsonAsync<List<CeilingDto>>("api/market/products") ?? new(); }
+        catch { ceilings = new(); }
+
         var data = await Http.GetFromJsonAsync<List<VendorRecordDto>>("api/market/vendor/1");
         if (data != null)
         {
             products = data.Select(d => new ProductItem
             {
+                Id = d.PriceRecordId,
                 Name = d.ProductName,
                 Category = d.Category,
                 Price = d.Price,
@@ -181,10 +262,35 @@
         }
     }
 
+    // ---------- Price ceiling helpers ----------
+    private decimal GetCeiling(string name) =>
+        ceilings.FirstOrDefault(c => c.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase))?.PriceCeiling ?? 0;
+
+    private bool AddExceedsCeiling =>
+        GetCeiling(newProductName) > 0 && newProductPrice > GetCeiling(newProductName);
+
+    private bool EditExceedsCeiling =>
+        editingItem != null && GetCeiling(editingItem.Name) > 0 && editPrice > GetCeiling(editingItem.Name);
+
+    private string CeilingMessage(string name) =>
+        $"Price exceeds the ceiling of ₱{GetCeiling(name):0.00} for {name}. Please enter a lower price.";
+
+    private static async Task<string> ReadError(HttpResponseMessage res)
+    {
+        try
+        {
+            var err = await res.Content.ReadFromJsonAsync<ApiError>();
+            return err?.Message ?? "Could not save. Please try again.";
+        }
+        catch { return "Could not save. Please try again."; }
+    }
+
+    // ---------- Add product ----------
     private void ToggleAddProductPanel()
     {
         showAddProductPanel = !showAddProductPanel;
         showCategoryDropdown = false;
+        addError = null;
     }
 
     private void ToggleCategoryDropdown() => showCategoryDropdown = !showCategoryDropdown;
@@ -197,16 +303,31 @@
 
     private async Task AddProduct()
     {
+        addError = null;
+
         if (string.IsNullOrWhiteSpace(newProductName) || string.IsNullOrWhiteSpace(newProductCategory) || newProductPrice <= 0)
             return;
 
-        await Http.PostAsJsonAsync("api/market/vendor/submit", new
+        if (AddExceedsCeiling)
+        {
+            addError = CeilingMessage(newProductName);
+            return;
+        }
+
+        var res = await Http.PostAsJsonAsync("api/market/vendor/submit", new
         {
             StallId = 1,
             ProductName = newProductName,
             Category = newProductCategory,
             Price = newProductPrice
         });
+
+        if (!res.IsSuccessStatusCode)
+        {
+            addError = await ReadError(res);
+            return;
+        }
+
         await LoadVendorData();
         newProductName = "";
         newProductCategory = "";
@@ -214,11 +335,64 @@
         showAddProductPanel = false;
         showCategoryDropdown = false;
     }
-    private void DeleteProduct(ProductItem item)
+
+    // ---------- Edit product ----------
+    private void OpenEditModal(ProductItem item)
     {
-        products.Remove(item);
-        Layout?.UpdateTotalItems(products.Count);
+        editingItem = item;
+        editPrice = item.Price;
+        modalError = null;
     }
+
+    private void CloseEditModal() => editingItem = null;
+
+    private async Task SaveEdit()
+    {
+        if (editingItem is null) return;
+
+        if (editPrice <= 0) { modalError = "Enter a price greater than 0."; return; }
+        if (EditExceedsCeiling) { modalError = CeilingMessage(editingItem.Name); return; }
+
+        isBusy = true;
+        try
+        {
+            var res = await Http.PutAsJsonAsync($"api/market/vendor/price/{editingItem.Id}", editPrice);
+            if (res.IsSuccessStatusCode)
+            {
+                editingItem = null;
+                await LoadVendorData();
+            }
+            else
+            {
+                modalError = await ReadError(res);
+            }
+        }
+        catch { modalError = "Could not reach the server."; }
+        finally { isBusy = false; }
+    }
+
+    // ---------- Delete product ----------
+    private void CancelDelete() => deletingItem = null;
+
+    private async Task ConfirmDelete()
+    {
+        if (deletingItem is null) return;
+
+        isBusy = true;
+        try
+        {
+            var res = await Http.DeleteAsync($"api/market/vendor/price/{deletingItem.Id}");
+            if (res.IsSuccessStatusCode)
+            {
+                deletingItem = null;
+                await LoadVendorData();
+            }
+        }
+        catch { }
+        finally { isBusy = false; }
+    }
+
+    // ---------- Models ----------
     public class VendorRecordDto
     {
         public int PriceRecordId { get; set; }
@@ -228,18 +402,32 @@
         public string Status { get; set; } = "";
         public string ImageUrl { get; set; } = "";
     }
+
     public class ProductItem
     {
+        public int Id { get; set; }
         public string Name { get; set; } = "";
         public string Category { get; set; } = "";
         public decimal Price { get; set; }
         public string ImageUrl { get; set; } = "";
     }
+
     public class SubmissionItem
     {
         public string ProductName { get; set; } = "";
         public string Category { get; set; } = "";
         public decimal Price { get; set; }
         public string Status { get; set; } = "";
+    }
+
+    private class CeilingDto
+    {
+        public string Name { get; set; } = "";
+        public decimal PriceCeiling { get; set; }
+    }
+
+    private class ApiError
+    {
+        public string? Message { get; set; }
     }
 }
